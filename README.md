@@ -128,6 +128,17 @@ favorites. Pagination accepts `limit` and `offset`, or `limit` and both
 `cursorCreatedAt` and `cursorId`. When there are more results, `X-Has-More` is
 `true`.
 
+## Tests
+
+After the first run has installed the dependencies, run the API tests with:
+
+```sh
+npm --prefix project/backend test
+```
+
+They start the backend on a free port with a temporary database, so your saved
+bookmarks are not touched.
+
 ## AI assistance disclosure
 
 I used Claude to help me create this app under 45 minutes.
