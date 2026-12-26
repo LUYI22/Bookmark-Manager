@@ -1,13 +1,12 @@
 const express = require('express');
-const cors = require('cors');
 const db = require('./db');
 
+const HOST = '127.0.0.1';
 const PORT = Number(process.env.PORT) || 3001;
 const app = express();
 const DEFAULT_PAGE_SIZE = 100;
 const MAX_PAGE_SIZE = 200;
 
-app.use(cors());
 app.use(express.json());
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
@@ -451,6 +450,6 @@ app.delete('/api/bookmarks/:id', (req, res) => {
   res.status(204).end();
 });
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Bookmark backend listening on http://0.0.0.0:${PORT}`);
+app.listen(PORT, HOST, () => {
+  console.log(`Bookmark backend listening on http://${HOST}:${PORT}`);
 });

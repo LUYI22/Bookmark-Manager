@@ -73,6 +73,17 @@ BOOKMARKS_DB_PATH=/path/to/bookmarks.db npm --prefix project/backend start
 The backend port can be changed with `PORT`, but the frontend proxy in
 `project/frontend/server.js` must be updated to match.
 
+Both services listen on `127.0.0.1` by default, so only your own computer can
+reach them. To open the app from another device, set `HOST` for the frontend:
+
+```sh
+HOST=0.0.0.0 bash main.sh
+```
+
+The backend always stays on `127.0.0.1` and is reached through the frontend
+proxy. The app has no login: with `HOST=0.0.0.0`, anyone on your network can
+read, edit, and delete your bookmarks, so only do this on a network you trust.
+
 ## Architecture
 
 - **Frontend:** static HTML, CSS, and browser JavaScript served by Express.
