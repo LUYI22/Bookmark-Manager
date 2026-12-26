@@ -2,6 +2,7 @@ const BOOKMARKS_API = '/api/bookmarks';
 const FOLDERS_API = '/api/folders';
 const TAGS_API = '/api/tags';
 const PAGE_SIZE = 100;
+const MAX_PAGE_SIZE = 200; // the API caps larger limits to this
 
 const folderBarEl = document.getElementById('folder-bar');
 const listEl = document.getElementById('bookmark-list');
@@ -126,29 +127,41 @@ async function fetchBookmarks({ append = false, force = false } = {}) {
 
   if (tagFilter.value) params.set('tag', tagFilter.value);
   if (query) params.set('q', query);
-  params.set('limit', String(PAGE_SIZE));
-  if (append && bookmarks.length > 0) {
-    const cursor = bookmarks[bookmarks.length - 1];
-    params.set('cursorCreatedAt', cursor.createdAt);
-    params.set('cursorId', String(cursor.id));
-  } else {
-    params.set('offset', '0');
-  }
+
+  // Refreshing the current view reloads everything already shown, so the user
+  // keeps their place after "Load more".
+  const refreshing = !append && queryKey === lastLoadedQueryKey;
+  const targetCount = refreshing ? Math.max(PAGE_SIZE, bookmarks.length) : PAGE_SIZE;
 
   const requestId = ++bookmarkRequestId;
-  if (!append) loadMoreBtn.disabled = false;
-  else loadMoreBtn.disabled = true;
+  loadMoreBtn.disabled = append;
 
   try {
-    const res = await fetch(`${BOOKMARKS_API}?${params.toString()}`);
-    if (!res.ok) throw new Error('Failed to load bookmarks');
-    const page = await res.json();
-    if (requestId !== bookmarkRequestId || queryKey !== getBookmarkQueryKey()) return;
+    const loaded = [];
+    let cursor = append ? bookmarks[bookmarks.length - 1] : undefined;
+    let hasMore = true;
+
+    while (hasMore && loaded.length < targetCount) {
+      params.set('limit', String(Math.min(targetCount - loaded.length, MAX_PAGE_SIZE)));
+      if (cursor) {
+        params.set('cursorCreatedAt', cursor.createdAt);
+        params.set('cursorId', String(cursor.id));
+      }
+
+      const res = await fetch(`${BOOKMARKS_API}?${params.toString()}`);
+      if (!res.ok) throw new Error('Failed to load bookmarks');
+      const page = await res.json();
+      if (requestId !== bookmarkRequestId || queryKey !== getBookmarkQueryKey()) return;
+
+      loaded.push(...page);
+      cursor = page[page.length - 1];
+      hasMore = page.length > 0 && res.headers.get('X-Has-More') === 'true';
+    }
 
     const appendFrom = bookmarks.length;
-    bookmarks = append ? [...bookmarks, ...page] : page;
+    bookmarks = append ? [...bookmarks, ...loaded] : loaded;
     lastLoadedQueryKey = queryKey;
-    loadMoreBtn.hidden = res.headers.get('X-Has-More') !== 'true';
+    loadMoreBtn.hidden = !hasMore;
     renderList({ append, appendFrom });
   } finally {
     if (requestId === bookmarkRequestId) loadMoreBtn.disabled = false;
