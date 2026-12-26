@@ -1,5 +1,6 @@
 const express = require('express');
 const db = require('./db');
+const hostCheck = require('../host-check');
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.PORT) || 3001;
@@ -7,6 +8,7 @@ const app = express();
 const DEFAULT_PAGE_SIZE = 100;
 const MAX_PAGE_SIZE = 200;
 
+app.use(hostCheck);
 app.use(express.json());
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;

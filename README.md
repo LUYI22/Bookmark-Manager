@@ -84,6 +84,14 @@ The backend always stays on `127.0.0.1` and is reached through the frontend
 proxy. The app has no login: with `HOST=0.0.0.0`, anyone on your network can
 read, edit, and delete your bookmarks, so only do this on a network you trust.
 
+To protect against DNS rebinding, both services reject requests addressed to a
+hostname other than `localhost`. IP addresses always work. To open the app by
+name, list the names in `ALLOWED_HOSTS`, separated by commas:
+
+```sh
+HOST=0.0.0.0 ALLOWED_HOSTS=my-mac.local bash main.sh
+```
+
 ## Architecture
 
 - **Frontend:** static HTML, CSS, and browser JavaScript served by Express.
