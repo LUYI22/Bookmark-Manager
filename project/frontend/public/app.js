@@ -53,6 +53,7 @@ const COLOR_PALETTE = [
 let folders = [];
 let bookmarks = [];
 let editingId = null;
+let modalSession = 0; // changes whenever the bookmark modal opens or closes
 let editingFolderId = null;
 let renderedFoldersSignature = '';
 let renderedFolderOptionsSignature = '';
@@ -477,6 +478,7 @@ async function toggleFavorite(bookmark) {
 }
 
 function openModal(bookmark) {
+  modalSession += 1;
   editingId = bookmark ? bookmark.id : null;
   modalTitle.textContent = bookmark ? 'Edit Bookmark' : 'New Bookmark';
   fieldUrl.value = bookmark ? bookmark.url : '';
@@ -497,6 +499,7 @@ function openModal(bookmark) {
 }
 
 function closeModal() {
+  modalSession += 1;
   modalOverlay.classList.add('hidden');
   form.reset();
   editingId = null;
@@ -589,14 +592,27 @@ form.addEventListener('submit', async (e) => {
     return;
   }
 
+  // Read everything before the first request: the modal can be closed or
+  // reopened for another bookmark while the save is still running.
+  const session = modalSession;
+  const savingId = editingId;
+  const folderChoice = fieldFolderSelect.value;
+  const newName = fieldNewFolderName.value.trim();
+  const payload = {
+    url,
+    title: fieldTitle.value.trim(),
+    description: fieldDescription.value.trim(),
+    folderId: null,
+    tags: parseTagsInput(fieldTags.value),
+    isFavorite: fieldFavorite.checked,
+    color: fieldColorEnabled.checked ? fieldColor.value : null,
+  };
+
   const saveBtn = document.getElementById('save-btn');
   saveBtn.disabled = true;
 
   try {
-    let folderId = null;
-
-    if (fieldFolderSelect.value === '__new__') {
-      const newName = fieldNewFolderName.value.trim();
+    if (folderChoice === '__new__') {
       if (!newName) {
         throw new Error('Enter a name for the new folder.');
       }
@@ -612,30 +628,20 @@ form.addEventListener('submit', async (e) => {
           (f) => f.name.toLowerCase() === newName.toLowerCase()
         );
         if (!existing) throw new Error('A folder with that name already exists.');
-        folderId = existing.id;
+        payload.folderId = existing.id;
       } else if (!createRes.ok) {
         const data = await createRes.json().catch(() => ({}));
         throw new Error(data.error || 'Failed to create folder');
       } else {
         const created = await createRes.json();
-        folderId = created.id;
+        payload.folderId = created.id;
       }
-    } else if (fieldFolderSelect.value) {
-      folderId = Number(fieldFolderSelect.value);
+    } else if (folderChoice) {
+      payload.folderId = Number(folderChoice);
     }
 
-    const payload = {
-      url,
-      title: fieldTitle.value.trim(),
-      description: fieldDescription.value.trim(),
-      folderId,
-      tags: parseTagsInput(fieldTags.value),
-      isFavorite: fieldFavorite.checked,
-      color: fieldColorEnabled.checked ? fieldColor.value : null,
-    };
-
-    const res = await fetch(editingId ? `${BOOKMARKS_API}/${editingId}` : BOOKMARKS_API, {
-      method: editingId ? 'PUT' : 'POST',
+    const res = await fetch(savingId ? `${BOOKMARKS_API}/${savingId}` : BOOKMARKS_API, {
+      method: savingId ? 'PUT' : 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
@@ -645,13 +651,17 @@ form.addEventListener('submit', async (e) => {
       throw new Error(data.error || 'Failed to save bookmark');
     }
 
-    closeModal();
+    if (session === modalSession) closeModal();
     await fetchFolders();
     await fetchTags();
     await fetchBookmarks({ force: true });
   } catch (err) {
-    formError.textContent = err.message;
-    formError.classList.remove('hidden');
+    if (session === modalSession) {
+      formError.textContent = err.message;
+      formError.classList.remove('hidden');
+    } else {
+      alert(err.message);
+    }
   } finally {
     saveBtn.disabled = false;
   }
